@@ -1,1 +1,49 @@
+name: Build APK
 
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip project if needed
+        run: |
+          if [ -f WiwaGloss.zip ]; then unzip -o WiwaGloss.zip; fi
+          ls -la
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Accept Android licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+
+      - name: Build debug APK
+        run: |
+          set +e
+          gradle assembleDebug --no-daemon --stacktrace > build.log 2>&1
+          echo $? > build.status
+          exit 0
+
+      - name: Show errors (open this step if the build fails)
+        run: |
+          echo "===== COMPILE ERRORS ====="
+          grep -E "^e: |error:|What went wrong" -A4 build.log | head -80
+          echo "===== END ====="
+          test "$(cat build.status)" = "0"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WiwaGloss-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          
